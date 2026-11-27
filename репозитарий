@@ -1,1 +1,69 @@
 import psycopg2
+import tkinter as tk
+from tkinter import ttk
+
+DB_NAME = "newdb"
+DB_USER = "postgres"
+DB_PASS = "1111"
+DB_HOST = "127.0.0.1"
+DB_PORT = "5432"
+
+print("Подключение установлено")
+
+def send(name, age):
+    name = entry1.get()
+    age = entry2.get()
+
+    if not name or not age:
+        print("Заполните поля!")
+        return
+
+    try:
+        with psycopg2.connect(dbname=DB_NAME, user=DB_USER, password=DB_PASS, host=DB_HOST, port=DB_PORT) as conn:
+            with conn.cursor() as cursor:
+                sql = f"insert into studs (name,age) values ('{name}',{age})"
+                cursor.execute(sql)
+
+        entry1.delete(0, tk.END)
+        entry2.delete(0, tk.END)
+
+    except psycopg2.Error as e:
+        print(f"Ошибка бд: {e}")
+
+def adds():
+    name = entry1.get().strip()
+    age = entry2.get().strip()
+
+    new_id = send(name, age)
+
+
+root = tk.Tk()
+root.geometry("700x500")
+root.configure(bg="black")
+
+notebook1 = ttk.Notebook()
+notebook1.pack(expand=True, fill="both")
+
+frame1 = ttk.Frame(notebook1)
+frame2 = ttk.Frame(notebook1)
+
+notebook1.add(frame1, text="Регистрация")
+notebook1.add(frame2, text="Таблица")
+
+entry1 = tk.Entry(frame1)
+entry1.place(x=0,y=45)
+
+entry2 = tk.Entry(frame1)
+entry2.place(x=0,y=75)
+
+label1 = tk.Label(frame1, text="- Имя", bg="black", fg="white")
+label1.place(x=125,y=45)
+
+label2 = tk.Label(frame1, text="- Возраст", bg="black", fg="white")
+label2.place(x=125,y=75)
+
+button1 = tk.Button(frame1, text="Отправить", command=send)
+button1.place(x=0,y=100)
+
+
+root.mainloop()
