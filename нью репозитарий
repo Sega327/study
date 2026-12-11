@@ -24,6 +24,7 @@ tree_lands = None
 
 
 
+
 def send_regs():
     surname = sur_entry.get().strip()
     name = name_entry.get().strip()
@@ -32,26 +33,42 @@ def send_regs():
     phone = phone_entry.get().strip()
 
 
-    if not surname or not name or not age or not phone:
-        print("Заполните поля!")
-        return
+    if not surname:
+        surname_error.place(x=190, y=75)
+    elif not name:
+        name_error.place(x=190, y=135)
+    elif not age:
+        age_error.place(x=70, y=255)
+    elif not phone:
+        phone_error.place(x=190, y=315)
+
+
+    if surname:
+        surname_error.place_forget()
+    if name:
+        name_error.place_forget()
+    if age:
+        age_error.place_forget()
+    if phone:
+        phone_error.place_forget()
 
     try:
         with psycopg2.connect(dbname=DB_NAME, user=DB_USER, password=DB_PASS, host=DB_HOST, port=DB_PORT) as conn:
             with conn.cursor() as cursor:
-                sql = f"insert into regs (surname,name,patronymic,age,phone) values ('{surname}','{name}','{patronymic}',{age},'{phone}')"
-                cursor.execute(sql)
+                if surname and name and age and phone:
+                    sql = f"insert into regs (surname,name,patronymic,age,phone) values ('{surname}','{name}','{patronymic}',{age},'{phone}')"
+                    cursor.execute(sql)
 
-        sur_entry.delete(0, tk.END)
-        name_entry.delete(0, tk.END)
-        pat_entry.delete(0, tk.END)
-        age_spinbox.delete(0, tk.END)
-        phone_entry.delete(0, tk.END)
+                    sur_entry.delete(0, tk.END)
+                    name_entry.delete(0, tk.END)
+                    pat_entry.delete(0, tk.END)
+                    age_spinbox.delete(0, tk.END)
+                    phone_entry.delete(0, tk.END)
 
-        check.set(0)
-        reg_button.config(state="disabled")
-        sportsmans()
-        select_table()
+                    check.set(0)
+                    reg_button.config(state="disabled")
+                    sportsmans()
+                    select_table()
 
     except psycopg2.Error as e:
         print(f"Ошибка бд: {e}")
@@ -117,7 +134,7 @@ def send_crossbar():
         if value:
             sets.append(int(value))
     if not sets:
-        print("Нет данных")
+        sets_error.place(x=175, y=166)
         return
 
     extra_weight = 0.0
@@ -134,22 +151,18 @@ def send_crossbar():
     try:
         with psycopg2.connect(dbname=DB_NAME, user=DB_USER, password=DB_PASS, host=DB_HOST, port=DB_PORT) as conn:
             with conn.cursor() as cursor:
-                sql = f"INSERT INTO crossbar (date, sportsman, excersise, sets, extra) VALUES (%s, %s, %s, %s, %s)"
-                cursor.execute(sql, (date, sportsman, excersise, sets, extra_weight))
-        print("Тренировка успешно добавлена")
+                if sets:
+                    sets_error.place_forget()
+                    sql = f"INSERT INTO crossbar (date, sportsman, excersise, sets, extra) VALUES (%s, %s, %s, %s, %s)"
+                    cursor.execute(sql, (date, sportsman, excersise, sets, extra_weight))
+                    print("Тренировка успешно добавлена")
 
-        sportsman_combo.delete(0, tk.END)
-        set_combo.delete(0, tk.END)
+                    sportsman_combo.delete(0, tk.END)
+                    set_combo.delete(0, tk.END)
 
-        dop_var.set(0)
-        sportsman_combo.set('')
-        set_combo.set('')
-        calendar.set_date(datetime.now())
-        sets_spinbox.place_forget()
-        pull_up_label.place_forget()
-        clear_widgets()
 
-        select_crossbar()
+                reset_workout()
+                select_crossbar()
 
     except psycopg2.Error as e:
         print(f"Ошибка бд: {e}")
@@ -171,7 +184,7 @@ def send_bars():
         if value:
             sets.append(int(value))
     if not sets:
-        print("Нет данных")
+        sets_error.place(x=175, y=166)
         return
 
     extra_weight = 0.0
@@ -188,22 +201,17 @@ def send_bars():
     try:
         with psycopg2.connect(dbname=DB_NAME, user=DB_USER, password=DB_PASS, host=DB_HOST, port=DB_PORT) as conn:
             with conn.cursor() as cursor:
-                sql = f"INSERT INTO bars (date, sportsman, excersise, sets, extra) VALUES (%s, %s,%s, %s, %s)"
-                cursor.execute(sql, (date, sportsman, excersise, sets, extra_weight))
-        print("Тренировка успешно добавлена")
+                if sets:
+                    sets_error.place_forget()
+                    sql = f"INSERT INTO bars (date, sportsman, excersise, sets, extra) VALUES (%s, %s,%s, %s, %s)"
+                    cursor.execute(sql, (date, sportsman, excersise, sets, extra_weight))
+                    print("Тренировка успешно добавлена")
 
-        sportsman_combo.delete(0, tk.END)
-        set_combo.delete(0, tk.END)
+                    sportsman_combo.delete(0, tk.END)
+                    set_combo.delete(0, tk.END)
 
-        dop_var.set(0)
-        sportsman_combo.set('')
-        set_combo.set('')
-        calendar.set_date(datetime.now())
-        sets_spinbox.place_forget()
-        pull_up_label.place_forget()
-        clear_widgets()
-
-        select_bars()
+                reset_workout()
+                select_bars()
 
     except psycopg2.Error as e:
         print(f"Ошибка бд: {e}")
@@ -226,7 +234,7 @@ def send_lands():
         if value:
             sets.append(int(value))
     if not sets:
-        print("Нет данных")
+        sets_error.place(x=175, y=166)
         return
 
     extra_weight = 0.0
@@ -243,22 +251,17 @@ def send_lands():
     try:
         with psycopg2.connect(dbname=DB_NAME, user=DB_USER, password=DB_PASS, host=DB_HOST, port=DB_PORT) as conn:
             with conn.cursor() as cursor:
-                sql = f"INSERT INTO lands (date, sportsman, excersise, sets, extra) VALUES (%s, %s,%s, %s, %s)"
-                cursor.execute(sql, (date, sportsman, excersise, sets, extra_weight))
-        print("Тренировка успешно добавлена")
+                if sets:
+                    sets_error.place_forget()
+                    sql = f"INSERT INTO lands (date, sportsman, excersise, sets, extra) VALUES (%s, %s,%s, %s, %s)"
+                    cursor.execute(sql, (date, sportsman, excersise, sets, extra_weight))
+                    print("Тренировка успешно добавлена")
 
-        sportsman_combo.delete(0, tk.END)
-        set_combo.delete(0, tk.END)
+                    sportsman_combo.delete(0, tk.END)
+                    set_combo.delete(0, tk.END)
 
-        dop_var.set(0)
-        sportsman_combo.set('')
-        set_combo.set('')
-        calendar.set_date(datetime.now())
-        sets_spinbox.place_forget()
-        pull_up_label.place_forget()
-        clear_widgets()
-
-        select_lands()
+            reset_workout()
+            select_lands()
 
     except psycopg2.Error as e:
         print(f"Ошибка бд: {e}")
@@ -745,6 +748,32 @@ def clear_widgets():
     buttons.clear()
 
 
+
+
+def reset_workout():
+    clear_widgets()
+
+    sets_spinbox.set('')
+    sets_error.place_forget()
+
+    dop_var.set(0)
+    dop_spinbox.place_forget()
+    dop_kg.place_forget()
+    clear_dop_check()
+
+    sportsman_combo.set('')
+    set_combo.set('')
+    calendar.set_date(datetime.now())
+
+    sets_spinbox.config(state="disabled")
+    check_dop.config(state="disabled")
+
+
+
+
+
+
+
 def exercises(*args):
     set = set_combo.get().strip()
     len_sets = sets_spinbox.get().strip()
@@ -757,7 +786,6 @@ def exercises(*args):
     if set == "Подтягивания-Перекладина":
         pull_up_label.place(x=0,y=100)
         sets_spinbox.place(x=0, y=125)
-
 
 
 
@@ -788,8 +816,6 @@ def exercises(*args):
         pull_up_label.place(x=0,y=100)
         sets_spinbox.place(x=0, y=125)
 
-        check_dop = tk.Checkbutton(frame3, text="Отягощение", variable=dop_var, command=dop_check, bg="light blue", font=("",11), activebackground="light blue")
-        check_dop.place(x=195, y=125)
 
 
         if len_sets.isdigit():
@@ -819,8 +845,6 @@ def exercises(*args):
         pull_up_label.place(x=0,y=100)
         sets_spinbox.place(x=0, y=125)
 
-        check_dop = tk.Checkbutton(frame3, text="Отягощение", variable=dop_var, command=dop_check, bg="light blue", font=("",11), activebackground="light blue")
-        check_dop.place(x=195, y=125)
 
 
         if len_sets.isdigit():
@@ -918,6 +942,8 @@ root = tk.Tk()
 root.geometry("800x500")
 root.configure(bg="AliceBlue")
 
+
+
 check = IntVar()
 dop_var = IntVar()
 
@@ -934,16 +960,9 @@ def clear_dop_check():
         i.destroy()
     dop_list.clear()
 
-def dop_check():
-    if dop_var.get() == 1:
-        dop_spinbox = ttk.Spinbox(frame3, from_=1.0, to=100.0, width=5, font=("",13), justify="center")
-        dop_spinbox.place(x=310, y=125)
-        dop_kg = tk.Label(frame3, text="кг", bg="light blue", font=("",13))
-        dop_kg.place(x=375, y=125)
-        dop_list.append(dop_kg)
-        dop_list.append(dop_spinbox)
-    else:
-        clear_dop_check()
+
+
+
 
 
 
@@ -961,9 +980,36 @@ notebook1 = ttk.Notebook()
 notebook1.pack(expand=True, fill="both")
 
 frame1 = tk.Frame(notebook1, bg="light blue")
+
+surname_error = tk.Label(frame1, text="- Укажите фамилию!", bg="light blue", fg="dark red", font=("", 13))
+name_error = tk.Label(frame1, text="- Укажите имя!", bg="light blue", fg="dark red", font=("", 13))
+age_error = tk.Label(frame1, text="- Укажите возраст!", bg="light blue", fg="dark red", font=("", 13))
+phone_error = tk.Label(frame1, text="- Укажите телефон!", bg="light blue", fg="dark red", font=("", 13))
+
+
+
+
+
+
 frame2 = tk.Frame(notebook1, bg="light blue")
 
 frame3 = tk.Frame(notebook1, bg="light blue")
+
+dop_spinbox = ttk.Spinbox(frame3, from_=1.0, to=100.0, width=5, font=("", 13), justify="center")
+dop_kg = tk.Label(frame3, text="кг", bg="light blue", font=("", 13))
+def dop_check():
+    if dop_var.get() == 1:
+
+        dop_spinbox.place(x=310, y=125)
+        dop_kg.place(x=375, y=125)
+        dop_list.append(dop_kg)
+        dop_list.append(dop_spinbox)
+    else:
+        clear_dop_check()
+
+sets_error = tk.Label(frame3, text="- Укажите количество повторений", bg="light blue", fg="dark red", font=("", 13))
+
+
 
 
 workout_frame = tk.Frame(notebook1, bg="light blue")
