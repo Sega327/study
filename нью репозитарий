@@ -5,6 +5,11 @@ import tkinter as tk
 from tkinter import ttk
 from tkinter import *
 from tkcalendar import DateEntry
+import re
+import matplotlib.pyplot as plt
+from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+from matplotlib.figure import Figure
+import matplotlib.dates as mdates
 
 
 DB_NAME = "gimbarr"
@@ -32,30 +37,49 @@ def send_regs():
     age = age_spinbox.get().strip()
     phone = phone_entry.get().strip()
 
+    digits_only = re.sub(r'\D', '', phone)
+
+    surname_error.place_forget()
+    name_error.place_forget()
+    age_error.place_forget()
+    age_limit.place_forget()
+    phone_error.place_forget()
+
+    errors = True
 
     if not surname:
         surname_error.place(x=190, y=75)
-    elif not name:
+        errors = False
+
+    if not name:
         name_error.place(x=190, y=135)
-    elif not age:
+        errors = False
+
+    if not age:
         age_error.place(x=70, y=255)
-    elif not phone:
+        errors = False
+    elif int(age) >= 100 or int(age) < 7:
+        age_limit.place(x=70, y=255)
+        errors = False
+
+
+    if not phone:
+        phone_error.config(text="- Укажите телефон!")
         phone_error.place(x=190, y=315)
+        errors = False
+    elif len(digits_only) < 7 or len(digits_only) > 15:
+        phone_error.config(text="- Укажите корректный номер\n(минимум 7 цифр, максимум 15!)")
+        phone_error.place(x=190, y=310)
+        errors = False
 
 
-    if surname:
-        surname_error.place_forget()
-    if name:
-        name_error.place_forget()
-    if age:
-        age_error.place_forget()
-    if phone:
-        phone_error.place_forget()
+    if not errors:
+        return
 
     try:
         with psycopg2.connect(dbname=DB_NAME, user=DB_USER, password=DB_PASS, host=DB_HOST, port=DB_PORT) as conn:
             with conn.cursor() as cursor:
-                if surname and name and age and phone:
+                if surname and name and age and phone and int(age) < 100 and int(age) >= 7:
                     sql = f"insert into regs (surname,name,patronymic,age,phone) values ('{surname}','{name}','{patronymic}',{age},'{phone}')"
                     cursor.execute(sql)
 
@@ -67,9 +91,8 @@ def send_regs():
 
                     check.set(0)
                     reg_button.config(state="disabled")
-                    sportsmans()
-                    select_table()
-
+        select_table()
+        sportsmans()
     except psycopg2.Error as e:
         print(f"Ошибка бд: {e}")
 
@@ -78,18 +101,21 @@ def send_excersises():
     name = excersise_name_entry.get().strip()
     category = category_combo.get().strip()
 
-    if not name and not category:
-        print("Заполните поля!")
+    if not name or not category:
+        excersise_error.place(x=410, y=55)
         return
+
 
     try:
         with psycopg2.connect(dbname=DB_NAME, user=DB_USER, password=DB_PASS, host=DB_HOST, port=DB_PORT) as conn:
             with conn.cursor() as cursor:
+                excersise_error.place_forget()
                 sql = f"insert into excersises (category, name) values ('{name}', '{category}')"
                 cursor.execute(sql)
 
         excersise_name_entry.delete(0, tk.END)
         category_combo.delete(0, tk.END)
+        category_combo.set('')
 
         excersises_combobox()
         select_excersises()
@@ -100,12 +126,13 @@ def send_excersises():
 def send_categories():
     name = category_name_entry.get().strip()
     if not name:
-        print("Заполните поля!")
+        category_error.place(x=190, y=55)
         return
 
     try:
         with psycopg2.connect(dbname=DB_NAME, user=DB_USER, password=DB_PASS, host=DB_HOST, port=DB_PORT) as conn:
             with conn.cursor() as cursor:
+                category_error.place_forget()
                 sql = f"insert into categories (name) values ('{name}')"
                 cursor.execute(sql)
 
@@ -391,7 +418,7 @@ def select_crossbar():
                 cols = [i[0] for i in cursor.description]
                 print(cols)
 
-                visual_cols = ["ID", "Дата", "Спортсмен", "Упражнение", "Подходы", "Отягощение(кг)"]
+                visual_cols = ["ID", "Дата", "Спортсмен", "Упражнение", "Повторения", "Отягощение(кг)"]
 
                 if tree_crossbar is None:
                     tree_crossbar = ttk.Treeview(workout_crossbar, columns=visual_cols, show="headings")
@@ -413,7 +440,13 @@ def select_crossbar():
                 rows = cursor.fetchall()
                 for row in rows:
                     db_id = row[0]
-                    tree_crossbar.insert('', 'end', iid=db_id, values=row)
+
+                    is_row = list(row)
+
+                    if type(is_row[4]) == list:
+                        is_row[4] = ", ".join(map(str, is_row[4]))
+
+                    tree_crossbar.insert('', 'end', iid=db_id, values=is_row)
 
                 print("Таблица перекладина обновлена")
 
@@ -438,7 +471,7 @@ def select_bars():
                 cols = [i[0] for i in cursor.description]
                 print(cols)
 
-                visual_cols = ["ID", "Дата", "Спортсмен", "Упражнение", "Подходы", "Отягощение(кг)"]
+                visual_cols = ["ID", "Дата", "Спортсмен", "Упражнение", "Повторения", "Отягощение(кг)"]
 
                 if tree_bars is None:
                     tree_bars = ttk.Treeview(workout_bars, columns=visual_cols, show="headings")
@@ -460,8 +493,10 @@ def select_bars():
                 rows = cursor.fetchall()
                 for row in rows:
                     db_id = row[0]
-                    tree_bars.insert('', 'end', iid=db_id, values=row)
-
+                    is_row = list(row)
+                    if type(is_row[4]) == list:
+                        is_row[4] = ", ".join(map(str, is_row[4]))
+                    tree_bars.insert('', 'end', iid=db_id, values=is_row)
                 print("Таблица брусья обновлена")
 
     except psycopg2.Error as e:
@@ -485,7 +520,7 @@ def select_lands():
                 cols = [i[0] for i in cursor.description]
                 print(cols)
 
-                visual_cols = ["ID", "Дата", "Спортсмен", "Упражнение", "Подходы", "Отягощение(кг)"]
+                visual_cols = ["ID", "Дата", "Спортсмен", "Упражнение", "Повторения", "Отягощение(кг)"]
 
                 if tree_lands is None:
                     tree_lands = ttk.Treeview(workout_land, columns=visual_cols, show="headings")
@@ -507,8 +542,10 @@ def select_lands():
                 rows = cursor.fetchall()
                 for row in rows:
                     db_id = row[0]
-                    tree_lands.insert('', 'end', iid=db_id, values=row)
-
+                    is_row = list(row)
+                    if type(is_row[4]) == list:
+                        is_row[4] = ", ".join(map(str, is_row[4]))
+                    tree_lands.insert('', 'end', iid=db_id, values=is_row)
                 print("Таблица пол/земля обновлена")
     except psycopg2.Error as e:
         print(f"Ошибка бд: {e}")
@@ -659,8 +696,6 @@ def delete_selected_lands():
 
 
 
-
-
 def sportsmans():
     try:
         with psycopg2.connect(dbname=DB_NAME, user=DB_USER, password=DB_PASS, host=DB_HOST, port=DB_PORT) as conn:
@@ -674,6 +709,8 @@ def sportsmans():
 
                 sportsman_combo['values'] = fio_list
                 history_combo['values'] = fio_list
+                graphic_sportsman_combo['values'] = fio_list
+
 
 
     except psycopg2.Error as e:
@@ -696,12 +733,10 @@ def excersises_combobox():
                 excersises_list = [row[0] for row in rows]
 
                 set_combo['values'] = excersises_list
-
-
+                graphic_exercise_combo['values'] = excersises_list
 
     except psycopg2.Error as e:
         print(f"Ошибка бд при загрузке Combobox: {e}")
-
 
 
 
@@ -718,12 +753,13 @@ def categories_combobox():
                 rows = cursor.fetchall()
 
                 categories_list = [row[0] for row in rows]
-
                 category_combo['values'] = categories_list
+
+
+
 
     except psycopg2.Error as e:
         print(f"Ошибка бд при загрузке Combobox: {e}")
-
 
 
 
@@ -873,39 +909,57 @@ def exercises(*args):
 
 
 
-
-
 def show_history(*args):
 
+
     sportsman = history_combo.get()
+    category = history_category_combo.get()
+
 
     for i in tree_history.get_children():
         tree_history.delete(i)
 
     if not sportsman:
+        tree_history.place_forget()
         return
 
-    tree_history.place(x=0, y=100, width=798, height=380)
+    tree_history.place(x=0, y=150, width=798, height=300)
 
     try:
         sportsman_id = int(sportsman.split()[0])
+        search = f"{sportsman_id} %"
+
+        table = "all"
+        if category == "Перекладина":
+            table = "crossbar"
+        elif category == "Брусья":
+            table = "bars"
+        elif category == "Пол/Земля":
+            table = "lands"
+        else:
+            table = "all"
 
         with psycopg2.connect(dbname=DB_NAME, user=DB_USER, password=DB_PASS, host=DB_HOST, port=DB_PORT) as conn:
             with conn.cursor() as cursor:
-                sql = """
-                    SELECT excersise AS type, date, sets, extra FROM crossbar WHERE sportsman LIKE %s
-                    UNION ALL
-                    SELECT excersise, date, sets, extra FROM bars WHERE sportsman LIKE %s
-                    UNION ALL
-                    SELECT excersise, date, sets, extra FROM lands WHERE sportsman LIKE %s
-                    ORDER BY date DESC
-                """
+                if table == "all":
+                    sql = """
+                        SELECT excersise AS type, date, sets, extra FROM crossbar WHERE sportsman LIKE %s
+                        UNION ALL
+                        SELECT excersise, date, sets, extra FROM bars WHERE sportsman LIKE %s
+                        UNION ALL
+                        SELECT excersise, date, sets, extra FROM lands WHERE sportsman LIKE %s
+                        ORDER BY date DESC
+                    """
 
+                    cursor.execute(sql, (search, search, search))
 
-
-                search = f"{sportsman_id} %"
-
-                cursor.execute(sql, (search, search, search))
+                else:
+                    sql = f"""
+                        SELECT excersise AS type, date, sets, extra FROM {table}
+                        WHERE sportsman LIKE %s
+                        ORDER BY date DESC
+                    """
+                    cursor.execute(sql, (search,))
 
                 rows = cursor.fetchall()
 
@@ -918,6 +972,115 @@ def show_history(*args):
 
     except psycopg2.Error as e:
         print(f"Ошибка БД при загрузке истории: {e}")
+
+
+
+
+
+
+
+
+def show_graphic(*args):
+    sportsman = graphic_sportsman_combo.get()
+    exercise = graphic_exercise_combo.get()
+
+    if not sportsman or not exercise:
+        return
+
+    for i in sportsman_graphic.winfo_children():
+        if type(i) == tk.Canvas:
+            i.destroy()
+
+    try:
+        sportsman_id = int(sportsman.split()[0])
+        search = f"{sportsman_id} %"
+
+        table = ""
+        if exercise == "Подтягивания-Перекладина":
+            table = "crossbar"
+        elif exercise == "Отжимания-Брусья":
+            table = "bars"
+        elif exercise == "Отжимания-Пол/Земля":
+            table = "lands"
+        else:
+            return
+
+        with psycopg2.connect(dbname=DB_NAME, user=DB_USER, password=DB_PASS, host=DB_HOST, port=DB_PORT) as conn:
+            with conn.cursor() as cursor:
+                sql = f"""
+                    SELECT date, sets, extra FROM {table}
+                    WHERE sportsman LIKE %s
+                    ORDER BY date DESC
+                """
+                cursor.execute(sql, (search,))
+                rows = cursor.fetchall()
+
+        if not rows:
+            print("Нет данных")
+            return
+
+        dates = []
+        first_sets = []
+        weights = []
+        for row in rows:
+            dates.append(row[0])
+            sets_list = row[1]
+            weight = row[2]
+
+
+
+            if sets_list:
+                first_sets.append(sets_list[0])
+            else:
+                first_sets.append(0)
+            weights.append(weight)
+
+
+
+        figure = Figure(figsize=(6, 3), dpi=90)
+        ax = figure.add_subplot(111)
+
+        ax.plot(dates, first_sets, marker='o', color='green', linestyle='-', linewidth=1)
+        ax.set_ylabel("Повторения(Первый подход)", color='green')
+        ax.tick_params(axis='y', labelcolor='green')
+
+        ax2 = ax.twinx()
+
+        ax2.plot(dates, weights, marker='o', color='blue', linestyle='--', linewidth=1, label='Вес (кг)')
+        ax2.set_ylabel("Доп.Вес(кг)", color='blue')
+        ax2.tick_params(axis='y', labelcolor='blue')
+        ax2.set_ylim(bottom=0)
+
+        ax.set_title("Повторения и Доп.Вес")
+        ax.set_xlabel("Дата")
+
+        ax.xaxis.set_major_locator(mdates.DayLocator(interval=10))
+        ax.xaxis.set_major_formatter(mdates.DateFormatter('%d.%m'))
+
+        plt.setp(ax.get_xticklabels(), rotation=90, ha='right')
+
+        ax.grid(True, which='major', linestyle='--', alpha=0.7)
+
+        figure.subplots_adjust(bottom=0.15)
+
+        canvas = FigureCanvasTkAgg(figure, master=sportsman_graphic)
+        canvas.draw()
+
+        canvas.get_tk_widget().place(x=7, y=95, width=778, height=355)
+
+
+    except Exception as e:
+        print(f"Ошибка при построении графика: {e}")
+
+
+
+
+
+
+
+
+
+
 
 
 def check_widgets(*args):
@@ -941,7 +1104,8 @@ def check_widgets(*args):
 root = tk.Tk()
 root.geometry("800x500")
 root.configure(bg="AliceBlue")
-
+root.title("Дневник уличных тренировок")
+root.resizable(0,0)
 
 
 check = IntVar()
@@ -956,16 +1120,10 @@ def checkbutton_changed(*args):
 
 dop_list = []
 def clear_dop_check():
-    for i in dop_list:
-        i.destroy()
+    dop_spinbox.place_forget()
+    dop_spinbox.set('')
+    dop_kg.place_forget()
     dop_list.clear()
-
-
-
-
-
-
-
 
 
 
@@ -985,7 +1143,7 @@ surname_error = tk.Label(frame1, text="- Укажите фамилию!", bg="li
 name_error = tk.Label(frame1, text="- Укажите имя!", bg="light blue", fg="dark red", font=("", 13))
 age_error = tk.Label(frame1, text="- Укажите возраст!", bg="light blue", fg="dark red", font=("", 13))
 phone_error = tk.Label(frame1, text="- Укажите телефон!", bg="light blue", fg="dark red", font=("", 13))
-
+age_limit = tk.Label(frame1, text="- Укажите верный возраст (от 7 до 99 лет!)", bg="light blue", fg="dark red", font=("", 13))
 
 
 
@@ -1026,12 +1184,24 @@ frame4 = tk.Frame(notebook1, bg="light blue")
 
 frame5 = tk.Frame(notebook1, bg="light blue")
 
+
+
+
+
 frame_history = tk.Frame(notebook1, bg="light blue")
 
+notebook3 = ttk.Notebook(frame_history)
+notebook3.pack(expand=True, fill="both")
+
+sportsman_history = tk.Frame(frame_history, bg="light blue")
+sportsman_graphic = tk.Frame(frame_history, bg="light blue")
 
 
 
-notebook1.add(frame1, text="1.1 Регистрация")
+
+
+
+notebook1.add(frame1, text="Регистрация")
 
 label1 = tk.Label(frame1, text="РЕГИСТРАЦИЯ", bg="aquamarine", font=("",15), width=74)
 label1.place(x=-18,y=0)
@@ -1073,7 +1243,7 @@ reg_button.place(x=2,y=400)
 
 
 
-notebook1.add(frame2, text="1.2 Спортсмены")
+notebook1.add(frame2, text="Спортсмены")
 
 label1 = tk.Label(frame2, text="ТАБЛИЦА СПОРТСМЕНОВ", bg="aquamarine", font=("",15), width=74)
 label1.place(x=-15,y=0)
@@ -1087,7 +1257,7 @@ delete_button.place(x=400,y=445)
 
 
 
-notebook1.add(frame3, text="2.1 Тренировка")
+notebook1.add(frame3, text="Тренировка")
 
 tren_label = tk.Label(frame3, text="ТРЕНИРОВКА", bg="aquamarine", font=("",15), width=74)
 tren_label.place(x=-25,y=0)
@@ -1137,7 +1307,7 @@ date_of_workout_label = tk.Label(frame3, text="Дата тренировки:", 
 
 
 
-notebook2.add(workout_crossbar, text="2.21 Тренировки: Перекладина")
+notebook2.add(workout_crossbar, text="Тренировки: Перекладина")
 
 crossbar_label = tk.Label(workout_crossbar, text="ТРЕНИРОВКИ\n-ПЕРЕКЛАДИНА-", bg="aquamarine", font=("",15), width=74)
 crossbar_label.place(x=-18,y=0)
@@ -1157,7 +1327,7 @@ delete_button3.place(x=400,y=419)
 
 
 
-notebook2.add(workout_bars, text="2.22 Тренировки: Брусья")
+notebook2.add(workout_bars, text="Тренировки: Брусья")
 
 bars_label = tk.Label(workout_bars, text="ТРЕНИРОВКИ\n-БРУСЬЯ-", bg="aquamarine", font=("",15), width=74)
 bars_label.place(x=-18,y=0)
@@ -1171,7 +1341,7 @@ delete_button4.place(x=400,y=419)
 
 
 
-notebook2.add(workout_land, text="2.23 Тренировки: Пол/Земля")
+notebook2.add(workout_land, text="Тренировки: Пол/Земля")
 
 land_label = tk.Label(workout_land, text="ТРЕНИРОВКИ\n-ПОЛ/ЗЕМЛЯ-", bg="aquamarine", font=("",15), width=74)
 land_label.place(x=-18,y=0)
@@ -1186,29 +1356,38 @@ delete_button5.place(x=400,y=419)
 
 
 
-
-notebook1.add(workout_frame, text="2.2 Все тренировки")
-
+notebook1.add(workout_frame, text="Все тренировки")
 
 
 
 
 
 
-notebook1.add(frame_history, text="2.3 Тренировки спортсмена")
+notebook1.add(frame_history, text="Тренировки спортсмена")
+notebook3.add(sportsman_history, text="История тренировок")
 
-history_title = tk.Label(frame_history, text="ИСТОРИЯ ТРЕНИРОВОК", bg="aquamarine", font=("",15), width=74)
+
+history_title = tk.Label(sportsman_history, text="ИСТОРИЯ ТРЕНИРОВОК", bg="aquamarine", font=("",15), width=74)
 history_title.place(x=-10,y=0)
 
 
-history_label = tk.Label(frame_history, text="Выберите спортсмена:", bg="light blue", font=("",13))
+history_label = tk.Label(sportsman_history, text="Выберите спортсмена:", bg="light blue", font=("",13))
 history_label.place(x=0,y=35)
 
-history_combo = ttk.Combobox(frame_history, font=("",13), width=35, state="readonly")
+history_combo = ttk.Combobox(sportsman_history, font=("",13), width=35, state="readonly")
 history_combo.place(x=0,y=60)
 
-history_cols = ["Упражнение", "Дата", "Подходы", "Отягощение"]
-tree_history = ttk.Treeview(frame_history, columns=history_cols, show="headings")
+
+category_label = tk.Label(sportsman_history, text="Выберите категорию:", font=("", 13), bg="light blue")
+category_label.place(x=0, y=95)
+
+history_category_combo = ttk.Combobox(sportsman_history, font=("",13), width=35, state="readonly", values=["Перекладина", "Брусья", "Пол/Земля", "Все категории"])
+history_category_combo.place(x=0,y=120)
+history_category_combo.set('Все категории')
+
+
+history_cols = ["Упражнение", "Дата", "Повторения", "Отягощение"]
+tree_history = ttk.Treeview(sportsman_history, columns=history_cols, show="headings")
 
 for i in history_cols:
     tree_history.heading(i, text=i)
@@ -1219,7 +1398,31 @@ tree_history.place_forget()
 
 
 
-notebook1.add(frame4, text="3.1 Упражнения")
+
+
+notebook3.add(sportsman_graphic, text="Прогресс тренировок")
+
+graphic_title = tk.Label(sportsman_graphic, text="ПРОГРЕСС ТРЕНИРОВОК", bg="aquamarine", font=("",15), width=74)
+graphic_title.place(x=-15,y=0)
+
+
+graphic_sportsman_label = tk.Label(sportsman_graphic, text="Выберите спортсмена:", bg="light blue", font=("",13))
+graphic_sportsman_label.place(x=0, y=35)
+
+graphic_sportsman_combo = ttk.Combobox(sportsman_graphic, font=("",13), width=35, state="readonly")
+graphic_sportsman_combo.place(x=0, y=60)
+
+
+
+graphic_exercise_label = tk.Label(sportsman_graphic, text="Выберите упражнение:", bg="light blue", font=("",13))
+graphic_exercise_label.place(x=350, y=35)
+
+graphic_exercise_combo = ttk.Combobox(sportsman_graphic, font=("",13), width=35, state="readonly")
+graphic_exercise_combo.place(x=350, y=60)
+
+
+
+notebook1.add(frame4, text="Упражнения")
 
 tren_label = tk.Label(frame4, text="ТАБЛИЦА УПРАЖНЕНИЙ", bg="aquamarine", font=("",15), width=74)
 tren_label.place(x=-15,y=0)
@@ -1251,9 +1454,11 @@ reg_button2.place(x=2,y=91)
 
 
 
+excersise_error = tk.Label(frame4, text="Не указано название\nупражнения/категории", bg="light blue", fg="dark red")
 
 
-notebook1.add(frame5, text="3.2 Категории упражнений")
+
+notebook1.add(frame5, text="Категории упражнений")
 
 category_label = tk.Label(frame5, text="ТАБЛИЦА КАТЕГОРИЙ", bg="aquamarine", font=("",15), width=74)
 category_label.place(x=-20,y=0)
@@ -1276,10 +1481,19 @@ reg_button3 = tk.Button(frame5, text="Добавить категорию", comm
 reg_button3.place(x=2,y=91)
 
 
+category_error = tk.Label(frame5, text="Не указано название\nкатегории", bg="light blue", fg="dark red")
+
+
+
 
 
 set_combo.bind("<<ComboboxSelected>>", lambda e: (exercises(), check_widgets()))
 history_combo.bind("<<ComboboxSelected>>", show_history)
+history_category_combo.bind("<<ComboboxSelected>>", show_history)
+
+graphic_sportsman_combo.bind("<<ComboboxSelected>>", show_graphic)
+graphic_exercise_combo.bind("<<ComboboxSelected>>", show_graphic)
+
 
 sets_spinbox.config(command=exercises)
 
