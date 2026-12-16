@@ -167,12 +167,19 @@ def send_crossbar():
     extra_weight = 0.0
     if dop_var.get() == 1:
         if len(dop_list) >= 2:
+            extra_str = dop_list[1].get().strip()
+            if not extra_str:
+                extra_error.place(x=310, y=150)
+                return
             try:
-                extra_str = dop_list[1].get().strip()
-                if extra_str:
-                    extra_weight = float(extra_str)
+                extra_weight = float(extra_str)
+                if extra_weight < 0 or extra_weight > 220:
+                    extra_error.config(text="- Некорректный ввод (введите от 0 до 220кг)")
+                    extra_error.place(x=395, y=125)
+                    return
             except (ValueError, IndexError):
-                print("Ошибка чтения веса отягощения")
+                extra_error.config(text="- Некорректный ввод (введите число)!")
+                extra_error.place(x=395, y=125)
                 return
 
     try:
@@ -217,12 +224,19 @@ def send_bars():
     extra_weight = 0.0
     if dop_var.get() == 1:
         if len(dop_list) >= 2:
+            extra_str = dop_list[1].get().strip()
+            if not extra_str:
+                extra_error.place(x=310, y=150)
+                return
             try:
-                extra_str = dop_list[1].get().strip()
-                if extra_str:
-                    extra_weight = float(extra_str)
+                extra_weight = float(extra_str)
+                if extra_weight < 0 or extra_weight > 220:
+                    extra_error.config(text="- Некорректный ввод (введите от 0 до 220кг)")
+                    extra_error.place(x=395, y=125)
+                    return
             except (ValueError, IndexError):
-                print("Ошибка чтения веса отягощения")
+                extra_error.config(text="- Некорректный ввод (введите число)!")
+                extra_error.place(x=395, y=125)
                 return
 
     try:
@@ -267,12 +281,19 @@ def send_lands():
     extra_weight = 0.0
     if dop_var.get() == 1:
         if len(dop_list) >= 2:
+            extra_str = dop_list[1].get().strip()
+            if not extra_str:
+                extra_error.place(x=310, y=150)
+                return
             try:
-                extra_str = dop_list[1].get().strip()
-                if extra_str:
-                    extra_weight = float(extra_str)
+                extra_weight = float(extra_str)
+                if extra_weight < 0 or extra_weight > 220:
+                    extra_error.config(text="- Некорректный ввод (введите от 0 до 220кг)")
+                    extra_error.place(x=395, y=125)
+                    return
             except (ValueError, IndexError):
-                print("Ошибка чтения веса отягощения")
+                extra_error.config(text="- Некорректный ввод (введите число)!")
+                extra_error.place(x=395, y=125)
                 return
 
     try:
@@ -566,7 +587,6 @@ def delete_selected():
     selection = tree_sport.selection()
     if not selection:
         return
-        print("Выберите строку")
 
     selected_item = selection[0]
 
@@ -791,6 +811,7 @@ def reset_workout():
 
     sets_spinbox.set('')
     sets_error.place_forget()
+    extra_error.place_forget()
 
     dop_var.set(0)
     dop_spinbox.place_forget()
@@ -1043,6 +1064,7 @@ def show_graphic(*args):
         ax.plot(dates, first_sets, marker='o', color='green', linestyle='-', linewidth=1)
         ax.set_ylabel("Повторения(Первый подход)", color='green')
         ax.tick_params(axis='y', labelcolor='green')
+        ax.tick_params(axis='x', labelsize=10)
 
         ax2 = ax.twinx()
 
@@ -1052,9 +1074,10 @@ def show_graphic(*args):
         ax2.set_ylim(bottom=0)
 
         ax.set_title("Повторения и Доп.Вес")
-        ax.set_xlabel("Дата")
 
-        ax.xaxis.set_major_locator(mdates.DayLocator(interval=10))
+        ax.set_xticks(dates[::2])
+        ax.set_xticklabels(dates[::2])
+
         ax.xaxis.set_major_formatter(mdates.DateFormatter('%d.%m'))
 
         plt.setp(ax.get_xticklabels(), rotation=90, ha='right')
@@ -1166,7 +1189,7 @@ def dop_check():
         clear_dop_check()
 
 sets_error = tk.Label(frame3, text="- Укажите количество повторений", bg="light blue", fg="dark red", font=("", 13))
-
+extra_error = tk.Label(frame3, text="- Некорректный вес (0–220 кг)", bg="light blue", fg="dark red", font=("", 13))
 
 
 
